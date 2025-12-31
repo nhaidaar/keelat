@@ -1,0 +1,21 @@
+{
+    "name": "keelat",
+    "version": "1.0.0",
+    "description": "Token-based URL shortener powered by Cloudflare Pages + KV",
+    "scripts": {
+        "dev": "npx wrangler pages dev ./ --kv LINKS",
+        "deploy": "npx wrangler pages deploy ./",
+        "kv:create": "npx wrangler kv:namespace create LINKS",
+        "kv:create:preview": "npx wrangler kv:namespace create LINKS --preview"
+    },
+    "keywords": [
+        "url-shortener",
+        "cloudflare",
+        "serverless"
+    ],
+    "author": "",
+    "license": "MIT",
+    "devDependencies": {
+        "wrangler": "^3.0.0"
+    }
+}

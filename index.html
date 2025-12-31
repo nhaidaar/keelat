@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KEE.LAT | Token-Based Shortener</title>
+    <link rel="icon"
+        href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
+
+    <!-- SEO Meta Tags -->
+    <meta name="description"
+        content="Free, anonymous URL shortener. No login required. Get a token to manage your links.">
+    <meta name="keywords" content="url shortener, short link, anonymous, no login, free">
+    <meta name="author" content="KEE.LAT">
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://kee.lat/">
+    <meta property="og:title" content="KEE.LAT | Token-Based URL Shortener">
+    <meta property="og:description"
+        content="Free, anonymous URL shortener. No login required. Shorten, control, vanish.">
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:url" content="https://kee.lat/">
+    <meta name="twitter:title" content="KEE.LAT | Token-Based URL Shortener">
+    <meta name="twitter:description"
+        content="Free, anonymous URL shortener. No login required. Shorten, control, vanish.">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@400;700;800&display=swap"
+        rel="stylesheet">
+
+    <!-- Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Custom Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'neo-black': '#000000',
+                        'neo-white': '#FFFFFF',
+                        'neo-offwhite': '#F0F0F0',
+                        'acid-green': '#CCFF00',
+                        'safety-orange': '#FF5F1F',
+                        'hyper-blue': '#0033FF',
+                        'warning-yellow': '#FFD700',
+                        'danger-red': '#FF0033',
+                    },
+                    fontFamily: {
+                        'display': ['"Archivo Black"', 'sans-serif'],
+                        'mono': ['"JetBrains Mono"', 'monospace'],
+                    },
+                    boxShadow: {
+                        'hard': '8px 8px 0px 0px #000000',
+                        'hard-xl': '12px 12px 0px 0px #000000',
+                        'hard-sm': '4px 4px 0px 0px #000000',
+                        'hard-hover': '0px 0px 0px 0px #000000',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #F0F0F0;
+            background-image: radial-gradient(#000000 1px, transparent 1px);
+            background-size: 24px 24px;
+            overflow-x: hidden;
+        }
+
+        .noise-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+            opacity: 0.05;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        .marquee-container {
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        .marquee-content {
+            display: inline-block;
+            animation: marquee 20s linear infinite;
+        }
+
+        @keyframes marquee {
+            0% {
+                transform: translateX(0);
+            }
+
+            100% {
+                transform: translateX(-50%);
+            }
+        }
+
+        .brutal-border {
+            border: 3px solid #000;
+        }
+
+        .brutal-input:focus {
+            outline: none;
+            background-color: #CCFF00;
+            box-shadow: 4px 4px 0px 0px #000;
+            transform: translate(-2px, -2px);
+        }
+
+        .reveal-enter {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        .reveal-enter-active {
+            opacity: 1;
+            transform: translateY(0);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* Modal Transitions */
+        .modal-overlay {
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-content {
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .modal-hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal-hidden .modal-content {
+            transform: scale(0.95) translateY(20px);
+        }
+    </style>
+</head>
+
+<body class="font-mono text-neo-black antialiased selection:bg-safety-orange selection:text-white">
+
+    <div class="noise-overlay"></div>
+
+    <!-- NAVIGATION -->
+    <nav class="w-full border-b-4 border-black bg-neo-white sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <i class="ph-fill ph-lightning text-4xl"></i>
+                <span class="font-display text-2xl tracking-tighter">KEE.LAT</span>
+            </div>
+            <div class="flex items-center gap-6">
+                <div class="hidden md:flex gap-6 text-sm font-bold">
+                    <a href="https://github.com/nhaidaar/kee-lat"
+                        class="hover:bg-black hover:text-white px-2 py-1 transition-colors">GITHUB</a>
+                    <a href="https://saweria.co/naufalworks"
+                        class="hover:bg-black hover:text-white px-2 py-1 transition-colors">DONATE</a>
+                </div>
+                <button onclick="toggleModal(true)"
+                    class="bg-black text-white px-4 py-2 font-bold border-2 border-transparent hover:bg-safety-orange hover:text-black hover:border-black transition-all shadow-hard-sm hover:translate-x-1 hover:translate-y-1 hover:shadow-hard-hover">
+                    MANAGE LINK
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- HERO SECTION -->
+    <section class="max-w-4xl mx-auto px-4 pt-20 pb-20 relative">
+        <div class="mb-12 text-center md:text-left">
+            <h1 class="font-display text-6xl md:text-8xl leading-[0.9] mb-4">
+                SHORTEN.<br>CONTROL.<br>VANISH.
+            </h1>
+            <p class="font-bold text-lg md:text-xl max-w-2xl border-l-4 border-safety-orange pl-4 ml-2 mt-6">
+                Generate anonymous shortlinks. Receive a management token. No accounts. No tracking. Pure utility.
+            </p>
+        </div>
+
+        <div class="bg-neo-white border-4 border-black p-6 md:p-8 shadow-hard relative">
+            <div
+                class="absolute -top-4 -right-4 bg-safety-orange border-2 border-black px-4 py-1 font-bold transform rotate-3 shadow-hard-sm">
+                V1.0 LIVE
+            </div>
+
+            <form id="shortenForm" class="space-y-6">
+                <div class="space-y-2">
+                    <label class="font-bold text-sm uppercase block">Target Destination</label>
+                    <input type="url" id="longUrl" placeholder="https://very-long-url.com/sub/directory..." required
+                        class="w-full h-16 bg-neo-offwhite border-4 border-black px-4 font-mono text-lg md:text-xl placeholder-gray-500 brutal-input transition-all">
+                </div>
+                <div class="space-y-2">
+                    <label class="font-bold text-sm uppercase block">Custom Slug (Optional)</label>
+                    <div class="flex items-center">
+                        <div
+                            class="h-16 bg-black text-white flex items-center px-4 border-y-4 border-l-4 border-black font-bold">
+                            kee.lat/
+                        </div>
+                        <input type="text" id="slug" placeholder="my-custom-link"
+                            class="w-full h-16 bg-neo-offwhite border-4 border-black px-4 font-mono text-lg md:text-xl placeholder-gray-500 brutal-input transition-all">
+                    </div>
+                </div>
+                <button type="submit"
+                    class="w-full bg-acid-green h-20 border-4 border-black font-display text-2xl md:text-3xl shadow-hard hover:shadow-hard-hover hover:translate-x-2 hover:translate-y-2 transition-all flex items-center justify-center gap-3">
+                    <i class="ph-bold ph-lightning"></i> GENERATE LINK
+                </button>
+            </form>
+
+            <div id="resultTicket" class="hidden mt-8 border-t-4 border-dashed border-black pt-8 reveal-enter">
+                <div class="bg-black text-white p-6 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 p-10 opacity-20 pointer-events-none">
+                        <i class="ph-fill ph-ticket text-9xl"></i>
+                    </div>
+                    <h3 class="font-display text-2xl mb-6 text-acid-green">LINK GENERATED SUCCESSFULLY</h3>
+                    <div class="grid md:grid-cols-2 gap-6 items-stretch">
+                        <div class="space-y-2 flex flex-col">
+                            <label class="text-xs font-bold text-gray-400 uppercase">Your Shortlink</label>
+                            <div class="flex min-w-0">
+                                <input type="text" readonly value="" id="resultLink"
+                                    class="flex-1 min-w-0 bg-gray-900 border-2 border-gray-700 text-white px-3 py-3 font-mono text-sm">
+                                <button id="copyLinkBtn" onclick="copyToClipboard('resultLink', 'copyLinkBtn')"
+                                    class="bg-white text-black px-4 font-bold hover:bg-acid-green transition-colors flex-shrink-0">
+                                    <i class="ph-bold ph-copy"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="space-y-2 flex flex-col">
+                            <label class="text-xs font-bold text-safety-orange uppercase flex items-center gap-2">
+                                <i class="ph-bold ph-key"></i> Management Token (SAVE THIS)
+                            </label>
+                            <div class="flex min-w-0">
+                                <input type="text" readonly value="" id="resultToken"
+                                    class="flex-1 min-w-0 bg-gray-900 border-2 border-safety-orange text-safety-orange px-3 py-3 font-mono text-sm">
+                                <button id="copyTokenBtn" onclick="copyToClipboard('resultToken', 'copyTokenBtn')"
+                                    class="bg-safety-orange text-black px-4 font-bold hover:bg-white transition-colors flex-shrink-0">
+                                    <i class="ph-bold ph-copy"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-6 text-xs font-mono text-gray-400 border-t border-gray-800 pt-4">
+                        <span class="text-red-500 font-bold">WARNING:</span> If you lose this token, you cannot edit or
+                        delete this link later. We do not store email addresses.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- MARQUEE -->
+    <section class="bg-warning-yellow border-y-4 border-black py-4 overflow-hidden relative z-10">
+        <div class="marquee-container">
+            <div class="marquee-content font-display text-4xl md:text-5xl tracking-tight">
+                NO LOGIN REQUIRED — 100% ANONYMOUS — ULTRA FAST REDIRECTS — EDITABLE SLUGS — OPEN SOURCE PROTOCOL — NO
+                LOGIN REQUIRED — 100% ANONYMOUS — ULTRA FAST REDIRECTS — EDITABLE SLUGS —
+            </div>
+        </div>
+    </section>
+
+    <!-- PROTOCOL SECTION -->
+    <section class="max-w-7xl mx-auto px-4 py-24">
+        <div class="flex flex-col md:flex-row gap-8 items-start relative">
+            <div class="hidden md:block absolute top-12 left-0 w-full h-2 bg-black z-0"></div>
+
+            <div class="relative z-10 flex-1 w-full">
+                <div
+                    class="w-16 h-16 bg-neo-black text-white flex items-center justify-center font-display text-3xl border-4 border-white shadow-hard mb-6">
+                    1</div>
+                <div class="bg-neo-white border-4 border-black p-6 shadow-hard h-full">
+                    <h3 class="font-display text-2xl mb-2">INPUT TARGET</h3>
+                    <p class="font-bold text-sm">Paste your destination URL. Optionally define a custom alias.</p>
+                </div>
+            </div>
+            <div class="relative z-10 flex-1 w-full">
+                <div
+                    class="w-16 h-16 bg-acid-green text-black flex items-center justify-center font-display text-3xl border-4 border-black shadow-hard mb-6">
+                    2</div>
+                <div class="bg-neo-white border-4 border-black p-6 shadow-hard h-full">
+                    <h3 class="font-display text-2xl mb-2">GET TOKEN</h3>
+                    <p class="font-bold text-sm">The system mints a cryptographic token. This is your only key.</p>
+                </div>
+            </div>
+            <div class="relative z-10 flex-1 w-full">
+                <div
+                    class="w-16 h-16 bg-safety-orange text-black flex items-center justify-center font-display text-3xl border-4 border-black shadow-hard mb-6">
+                    3</div>
+                <div class="bg-neo-white border-4 border-black p-6 shadow-hard h-full">
+                    <h3 class="font-display text-2xl mb-2">MANAGE</h3>
+                    <p class="font-bold text-sm">Use the token to update or delete. No database of users exists.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- SYSTEM SPECS -->
+    <section class="max-w-7xl mx-auto px-4 pb-24">
+        <h2 class="font-display text-4xl mb-8 border-b-4 border-black inline-block">SYSTEM SPECS</h2>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 grid-rows-2 md:h-[500px]">
+            <!-- Privacy -->
+            <div class="md:col-span-2 bg-neo-black text-white border-4 border-black p-8 relative overflow-hidden group">
+                <div
+                    class="absolute right-0 bottom-0 opacity-20 transform translate-x-10 translate-y-10 group-hover:translate-x-0 group-hover:translate-y-0 transition-transform">
+                    <i class="ph-fill ph-incognito text-[150px]"></i>
+                </div>
+                <h3 class="font-display text-3xl text-acid-green mb-4">ZERO LOGS ARCHITECTURE</h3>
+                <p class="font-mono text-gray-400 max-w-sm">We don't know who you are. We don't want to know. All
+                    identifiable data is stripped at the request ingress point.</p>
+            </div>
+            <!-- API -->
+            <div class="bg-hyper-blue text-white border-4 border-black p-8 shadow-hard flex flex-col justify-between">
+                <i class="ph-bold ph-code text-6xl text-white"></i>
+                <div>
+                    <h3 class="font-display text-2xl mb-2">REST API</h3>
+                    <p class="font-bold text-sm">Automate creation with our open API.</p>
+                </div>
+            </div>
+            <!-- Manifesto -->
+            <div
+                class="md:col-span-3 bg-neo-offwhite border-4 border-black p-8 relative shadow-hard flex flex-col md:flex-row justify-between items-center gap-6">
+                <div>
+                    <h3 class="font-display text-3xl mb-2">TOKEN RECOVERY? IMPOSSIBLE.</h3>
+                    <p class="font-mono text-sm max-w-2xl">Our architecture is stateless regarding user identity. If you
+                        lose your token, the link becomes immutable. This is a feature, not a bug.</p>
+                </div>
+                <button
+                    class="w-full md:w-auto bg-neo-black text-white px-8 py-4 font-bold hover:bg-safety-orange hover:text-black transition-colors border-2 border-transparent hover:border-black whitespace-nowrap">
+                    READ MANIFESTO
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="bg-neo-black text-white border-t-4 border-black py-12">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row justify-between items-end">
+            <div>
+                <h2 class="font-display text-5xl mb-4">KEE.LAT</h2>
+                <div class="flex gap-4 font-mono text-sm text-gray-400">
+                    <a href="http://kee.lat/terms" class="hover:text-acid-green">TERMS</a>
+                    <span>//</span>
+                    <a href="http://kee.lat/privacy" class="hover:text-acid-green">PRIVACY</a>
+                    <span>//</span>
+                    <a href="http://kee.lat/contact" class="hover:text-acid-green">CONTACT</a>
+                </div>
+            </div>
+            <div class="mt-8 md:mt-0 text-right">
+                <p class="font-mono text-xs text-gray-500 mb-2">DESIGNED BY GEMINI 3 PRO</p>
+                <div class="inline-block bg-acid-green text-black px-2 py-1 text-xs font-bold transform -rotate-2">
+                    BUILD 2025.12.31
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- MANAGEMENT MODAL -->
+    <div id="manageModal" class="modal-hidden fixed inset-0 z-[100] flex items-center justify-center px-4">
+        <!-- Backdrop -->
+        <div onclick="toggleModal(false)"
+            class="absolute inset-0 bg-black/80 backdrop-blur-sm cursor-pointer modal-overlay"></div>
+
+        <!-- Modal Content -->
+        <div class="modal-content relative w-full max-w-xl bg-neo-white border-4 border-black shadow-hard-xl p-8 z-10">
+
+            <button onclick="toggleModal(false)"
+                class="absolute top-4 right-4 text-2xl hover:text-safety-orange transition-colors">
+                <i class="ph-bold ph-x"></i>
+            </button>
+
+            <!-- State 1: Input Token -->
+            <div id="modalStep1">
+                <h2 class="font-display text-3xl mb-2">ACCESS CONSOLE</h2>
+                <p class="text-sm font-bold mb-6 text-gray-600">Enter your slug and management token to edit or delete
+                    your link.
+                </p>
+
+                <form id="tokenForm" class="space-y-4">
+                    <div class="space-y-1">
+                        <label class="font-mono text-xs font-bold uppercase">Short Link Slug</label>
+                        <input type="text" id="manageSlugInput" placeholder="my-custom-slug" required
+                            class="w-full h-14 bg-neo-offwhite border-4 border-black px-4 font-mono text-lg placeholder-gray-400 brutal-input transition-all">
+                    </div>
+                    <div class="space-y-1">
+                        <label class="font-mono text-xs font-bold uppercase">Management Token</label>
+                        <input type="text" id="manageTokenInput" placeholder="ak_xxxxx_xxxx" required
+                            class="w-full h-14 bg-neo-offwhite border-4 border-black px-4 font-mono text-lg placeholder-gray-400 brutal-input transition-all">
+                    </div>
+                    <div id="tokenError" class="hidden text-danger-red text-sm font-bold"></div>
+                    <button type="submit" id="unlockBtn"
+                        class="w-full bg-black text-white h-16 font-display text-xl shadow-hard-sm hover:bg-safety-orange hover:text-black hover:shadow-hard hover:translate-x-1 hover:translate-y-1 transition-all">
+                        UNLOCK LINK
+                    </button>
+                </form>
+            </div>
+
+            <!-- State 2: Edit Link (Hidden) -->
+            <div id="modalStep2" class="hidden">
+                <div class="flex justify-between items-center mb-6 border-b-4 border-black pb-4">
+                    <h2 class="font-display text-2xl">EDIT MODE</h2>
+                    <span class="bg-acid-green border-2 border-black px-2 py-1 font-bold text-xs">ACTIVE</span>
+                </div>
+
+                <div class="space-y-6">
+                    <div>
+                        <label class="font-mono text-xs font-bold uppercase text-gray-500">Shortlink</label>
+                        <div id="editSlugDisplay" class="font-mono text-lg font-bold">kee.lat/my-custom-link</div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label class="font-bold text-sm uppercase block">Destination URL</label>
+                        <input type="url" id="editUrlInput" value=""
+                            class="w-full h-14 bg-white border-4 border-black px-4 font-mono text-sm brutal-input">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 pt-4">
+                        <button type="button" onclick="toggleModal(false)"
+                            class="bg-neo-offwhite border-4 border-black h-14 font-bold hover:bg-black hover:text-white transition-colors">
+                            CANCEL
+                        </button>
+                        <button type="button" id="saveChangesBtn" onclick="handleSaveChanges()"
+                            class="bg-acid-green border-4 border-black h-14 font-bold shadow-hard-sm hover:translate-x-1 hover:translate-y-1 hover:shadow-hard transition-all">
+                            SAVE CHANGES
+                        </button>
+                    </div>
+
+                    <div class="border-t-4 border-black pt-6 mt-6">
+                        <button type="button" id="deleteBtn" onclick="handleDelete()"
+                            class="w-full border-4 border-danger-red text-danger-red h-14 font-bold hover:bg-danger-red hover:text-white transition-colors flex items-center justify-center gap-2">
+                            <i class="ph-bold ph-trash"></i> DELETE PERMANENTLY
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[200] hidden">
+        <div
+            class="bg-neo-black text-white px-6 py-4 border-4 border-white shadow-hard font-mono text-sm flex items-center gap-3">
+            <i id="toastIcon" class="ph-bold ph-check-circle text-acid-green text-xl"></i>
+            <span id="toastMessage">Success!</span>
+        </div>
+    </div>
+
+    <!-- SCRIPT LOGIC -->
+    <script>
+        // ========================================
+        // STATE MANAGEMENT
+        // ========================================
+        let currentManageSlug = '';
+        let currentManageToken = '';
+
+        // ========================================
+        // TOAST NOTIFICATION
+        // ========================================
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const toastMessage = document.getElementById('toastMessage');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMessage.textContent = message;
+            toastIcon.className = isError
+                ? 'ph-bold ph-x-circle text-danger-red text-xl'
+                : 'ph-bold ph-check-circle text-acid-green text-xl';
+
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 4000);
+        }
+
+        // ========================================
+        // MAIN SHORTEN LOGIC
+        // ========================================
+        document.getElementById('shortenForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const btn = this.querySelector('button');
+            const originalContent = btn.innerHTML;
+            const resultSection = document.getElementById('resultTicket');
+
+            const longUrl = document.getElementById('longUrl').value.trim();
+            const slug = document.getElementById('slug').value.trim();
+
+            btn.innerHTML = '<i class="ph-bold ph-spinner ph-spin"></i> PROCESSING...';
+            btn.classList.add('opacity-90', 'cursor-wait');
+            btn.disabled = true;
+
+            try {
+                const response = await fetch('/api/shorten', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        url: longUrl,
+                        slug: slug || undefined
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(data.error || 'Failed to create short link');
+                }
+
+                // Update result display
+                document.getElementById('resultLink').value = data.shortUrl;
+                document.getElementById('resultToken').value = data.token;
+
+                resultSection.classList.remove('hidden');
+                resultSection.classList.add('reveal-enter-active');
+                resultSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                showToast('Link created successfully!');
+
+            } catch (error) {
+                showToast(error.message, true);
+            } finally {
+                btn.innerHTML = originalContent;
+                btn.classList.remove('opacity-90', 'cursor-wait');
+                btn.disabled = false;
+            }
+        });
+
+        // ========================================
+        // COPY UTILITY
+        // ========================================
+        async function copyToClipboard(elementId, buttonId) {
+            const copyText = document.getElementById(elementId);
+            const btn = document.getElementById(buttonId);
+
+            if (!copyText || !btn) {
+                showToast('Copy failed - element not found', true);
+                return;
+            }
+
+            try {
+                // Try modern clipboard API first
+                await navigator.clipboard.writeText(copyText.value);
+            } catch (err) {
+                // Fallback for older browsers or non-HTTPS
+                copyText.select();
+                copyText.setSelectionRange(0, 99999);
+                document.execCommand('copy');
+            }
+
+            // Store original HTML and show check icon with explicit black color
+            const originalHTML = btn.innerHTML;
+            btn.innerHTML = '<i class="ph-bold ph-check text-black"></i>';
+
+            setTimeout(() => {
+                btn.innerHTML = originalHTML;
+            }, 1500);
+
+            showToast('Copied to clipboard!');
+        }
+
+        // ========================================
+        // MODAL LOGIC
+        // ========================================
+        const modal = document.getElementById('manageModal');
+
+        function toggleModal(show) {
+            if (show) {
+                modal.classList.remove('modal-hidden');
+                document.body.style.overflow = 'hidden';
+            } else {
+                modal.classList.add('modal-hidden');
+                document.body.style.overflow = '';
+                // Reset state
+                currentManageSlug = '';
+                currentManageToken = '';
+                setTimeout(() => {
+                    document.getElementById('modalStep1').classList.remove('hidden');
+                    document.getElementById('modalStep2').classList.add('hidden');
+                    document.getElementById('tokenForm').reset();
+                    document.getElementById('tokenError').classList.add('hidden');
+                }, 300);
+            }
+        }
+
+        // ========================================
+        // TOKEN UNLOCK (VERIFY & GET LINK)
+        // ========================================
+        document.getElementById('tokenForm').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const btn = document.getElementById('unlockBtn');
+            const originalText = btn.innerHTML;
+            const errorDiv = document.getElementById('tokenError');
+
+            const slug = document.getElementById('manageSlugInput').value.trim();
+            const token = document.getElementById('manageTokenInput').value.trim();
+
+            btn.innerHTML = '<i class="ph-bold ph-spinner ph-spin"></i> VERIFYING...';
+            btn.disabled = true;
+            errorDiv.classList.add('hidden');
+
+            try {
+                const response = await fetch('/api/manage', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        slug: slug,
+                        token: token,
+                        action: 'get'
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(data.error || 'Failed to unlock link');
+                }
+
+                // Store for later use
+                currentManageSlug = slug;
+                currentManageToken = token;
+
+                // Update edit mode display
+                document.getElementById('editSlugDisplay').textContent = `${window.location.origin}/${slug}`;
+                document.getElementById('editUrlInput').value = data.data.url;
+
+                // Switch to edit mode
+                document.getElementById('modalStep1').classList.add('hidden');
+                document.getElementById('modalStep2').classList.remove('hidden');
+
+            } catch (error) {
+                errorDiv.textContent = error.message;
+                errorDiv.classList.remove('hidden');
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        });
+
+        // ========================================
+        // SAVE CHANGES
+        // ========================================
+        async function handleSaveChanges() {
+            const btn = document.getElementById('saveChangesBtn');
+            const originalText = btn.innerHTML;
+            const newUrl = document.getElementById('editUrlInput').value.trim();
+
+            if (!newUrl) {
+                showToast('Please enter a valid URL', true);
+                return;
+            }
+
+            btn.innerHTML = '<i class="ph-bold ph-spinner ph-spin"></i>';
+            btn.disabled = true;
+
+            try {
+                const response = await fetch('/api/manage', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        slug: currentManageSlug,
+                        token: currentManageToken,
+                        action: 'update',
+                        newUrl: newUrl
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(data.error || 'Failed to update link');
+                }
+
+                showToast('Link updated successfully!');
+                toggleModal(false);
+
+            } catch (error) {
+                showToast(error.message, true);
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        // ========================================
+        // DELETE LINK
+        // ========================================
+        async function handleDelete() {
+            if (!confirm('Are you sure you want to delete this link PERMANENTLY? This cannot be undone.')) {
+                return;
+            }
+
+            const btn = document.getElementById('deleteBtn');
+            const originalText = btn.innerHTML;
+
+            btn.innerHTML = '<i class="ph-bold ph-spinner ph-spin"></i> DELETING...';
+            btn.disabled = true;
+
+            try {
+                const response = await fetch('/api/manage', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        slug: currentManageSlug,
+                        token: currentManageToken,
+                        action: 'delete'
+                    })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    throw new Error(data.error || 'Failed to delete link');
+                }
+
+                showToast('Link deleted successfully!');
+                toggleModal(false);
+
+            } catch (error) {
+                showToast(error.message, true);
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        // ========================================
+        // CHECK FOR ERROR PARAMS (from failed redirect)
+        // ========================================
+        (function checkErrorParams() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('error') === 'notfound') {
+                const slug = params.get('slug') || 'unknown';
+                showToast(`Link "${slug}" not found`, true);
+                // Clean URL
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+        })();
+    </script>
+</body>
+
+</html>
